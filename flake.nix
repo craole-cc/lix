@@ -24,15 +24,14 @@
     };
 
     # Base assembled library (has attrsets, sources, lists, etc. at top level)
-    baseLix = lixModule.libraries.default;
+    baseLib = lixModule.libraries.default;
 
     # mkLib: fold additional lib extensions into the base library
     # Usage: lix.mkLib { extraLibs = [hm.lib treefmt.lib]; }
     mkLib = {extraLibs ? []}:
-      builtins.foldl' (lib: ext: lib // ext) baseLix extraLibs;
+      builtins.foldl' (lib: ext: lib // ext) baseLib extraLibs;
   in {
-    lib = baseLix;
-    lix = baseLix;
+    lib = baseLib;
     inherit mkLib;
   };
 }
