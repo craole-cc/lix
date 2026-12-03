@@ -27,11 +27,12 @@
     baseLib = lixModule.libraries.default;
 
     # mkLib: fold additional lib extensions into the base library
-    # Usage: lix.mkLib { extraLibs = [hm.lib treefmt.lib]; }
-    mkLib = {extraLibs ? []}:
-      builtins.foldl' (lib: ext: lib // ext) baseLib extraLibs;
+    # Available as lib.mkLib or inputs.lix.lib.mkLib
+    libWithMkLib = baseLib // {
+      mkLib = {extraLibs ? []}:
+        builtins.foldl' (lib: ext: lib // ext) baseLib extraLibs;
+    };
   in {
-    lib = baseLib;
-    inherit mkLib;
+    lib = libWithMkLib;
   };
 }
