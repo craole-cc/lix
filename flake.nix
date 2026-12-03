@@ -69,7 +69,7 @@
           inherit (resolved) lix;
           inputs = {
             nixpkgs = pkgs;
-            treefmt = treefmt;
+            inherit treefmt;
           };
         });
 
@@ -102,9 +102,11 @@
     lib = baseLib // {inherit mkLib;};
 
     # Code Quality - match piia structure
-    checks = build (system: {
-      default = (packagesFor {inherit system;}).checks;
-      formatter = (packagesFor {inherit system;}).formatter;
+    checks = build (system: let
+      pkgs = packagesFor {inherit system;};
+    in {
+      default = pkgs.checks;
+      inherit (pkgs) formatter statix;
     });
     formatter = build (system: (packagesFor {inherit system;}).formatter);
   };

@@ -11,6 +11,7 @@
   inherit (lix.attrsets.transformation) mapAttrs;
   inherit (lix.sources.transformation) cleanSource;
   inherit (lix.sources.packages) pkgsFrom;
+  inherit (lix.generators.construction) toJSON;
   inherit (pkgs) runCommand writeShellScriptBin lib;
 
   tools = {
@@ -48,7 +49,7 @@
         [formatter.${name}]
         command = "${binaries.${name}}"
         ${optionsStr}
-        includes = ${lib.toJSON includes}
+        includes = ${toJSON includes}
       '';
   in
     pkgs.writeText "lix-treefmt.toml" ''
@@ -61,6 +62,16 @@
     if src != null
     then src
     else cleanSource ./.;
+
+  # Statix check that fails on any diagnostics (warnings or errors)
+  statixCheck = runCommand "statix-check" {nativeBuildInputs = [pkgs.statix pkgs.jq];} ''
+    output=$(${pkgs.statix}/bin/statix check --format json ${source} 2>/dev/null || true)
+    if echo "$output" | ${pkgs.jq}/bin/jq -e 'length > 0' >/dev/null 2>&1; then
+      ${pkgs.statix}/bin/statix check ${source} >&2
+      exit 1
+    fi
+    touch "$out"
+  '';
 in {
   formatter = writeShellScriptBin "lix-format" ''
     exec ${treefmt} \
@@ -79,4 +90,5 @@ in {
       --ci
     touch "$out"
   '';
+  statix = statixCheck;
 }
