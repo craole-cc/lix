@@ -7,13 +7,14 @@
       repo = "treefmt-nix";
       owner = "numtide";
       type = "github";
-      inputs.nixpkgs.follows = "nixPackages";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
   outputs = {
     self,
     nixpkgs,
+    treefmt,
   }: let
     # Defaults that the lix library expects
     defaults = {
@@ -64,7 +65,13 @@
           pkgs' = resolved.pkgs;
           paths = {src = self;};
         }
-        // {inherit (resolved) lix;});
+        // {
+          inherit (resolved) lix;
+          inputs = {
+            nixpkgs = pkgs;
+            treefmt = treefmt;
+          };
+        });
 
     # Base library using flake's own nixpkgs
     baseLib = evalLix {

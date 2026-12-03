@@ -11,7 +11,7 @@
   inherit (lix.attrsets.transformation) mapAttrs;
   inherit (lix.sources.transformation) cleanSource;
   inherit (lix.sources.packages) pkgsFrom;
-  inherit (pkgs) runCommand writeShellScriptBin;
+  inherit (pkgs) runCommand writeShellScriptBin lib;
 
   tools = {
     alejandra = {
@@ -39,11 +39,16 @@
 
   config = let
     mkConfig = name:
-      with tools.${name}; ''
-        [formatter.${formatter}]
+      with tools.${name}; let
+        optionsStr =
+          if options == []
+          then ""
+          else "options = ${lib.toJSON options}";
+      in ''
+        [formatter.${name}]
         command = "${binaries.${name}}"
-        options = "${options}"
-        includes = "${includes}"
+        ${optionsStr}
+        includes = ${lib.toJSON includes}
       '';
   in
     pkgs.writeText "lix-treefmt.toml" ''
@@ -64,10 +69,12 @@ in {
       "$@"
   '';
   checks = runCommand "lix-format-check" {} ''
+    # Copy the entire source including flake.nix
     cp -R ${source} source
     chmod -R u+w source
+    cd source
     ${treefmt} \
-      --tree-root "$PWD/source" \
+      --tree-root-file ${projectRootFile} \
       --config-file ${config} \
       --ci
     touch "$out"
