@@ -6,14 +6,28 @@
   };
 
   outputs = {self, nixpkgs}: let
-    # Local lix library from ./nix
+    # Defaults that the lix library expects
+    defaults = {
+      inputs = {
+        config = {allowUnfree = true; allowBroken = false;};
+        core = {attrs = "legacyPackages"; names = ["nixpkgs" "nixpkgs-stable" "nixpkgs-unstable"];};
+        home = {attrs = "packages"; names = [];};
+      };
+    };
+
+    # Evaluate the full library (assembled from ./nix)
     lix = import ./nix {
       inputs = {nixpkgs = nixpkgs;};
       lib = nixpkgs.lib;
       nixpkgsTag = "nixpkgs";
+      inherit defaults;
     };
+
+    # The assembled library is at lix.libraries.default
+    # It has all categories (attrsets, sources, lists, etc.) at top level
+    assembled = lix.libraries.default;
   in {
-    lib = lix;
-    inherit lix;
+    lib = assembled;
+    lix = assembled;
   };
 }
