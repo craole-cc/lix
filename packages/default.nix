@@ -1,2 +1,1 @@
-args:
-import ./formatter.nix args
+{importModules ? (import ../. {}).lib.importModules, ...}: importModules ./.
