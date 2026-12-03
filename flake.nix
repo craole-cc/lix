@@ -15,19 +15,24 @@
       };
     };
 
-    # Evaluate the full library (assembled from ./nix)
-    lix = import ./nix {
+    # Evaluate the full lix module, which returns the assembled library at .libraries.default
+    lixModule = import ./nix {
       inputs = {nixpkgs = nixpkgs;};
       lib = nixpkgs.lib;
       nixpkgsTag = "nixpkgs";
       inherit defaults;
     };
 
-    # The assembled library is at lix.libraries.default
-    # It has all categories (attrsets, sources, lists, etc.) at top level
-    assembled = lix.libraries.default;
+    # Base assembled library (has attrsets, sources, lists, etc. at top level)
+    baseLix = lixModule.libraries.default;
+
+    # mkLib: fold additional lib extensions into the base library
+    # Usage: lix.mkLib { extraLibs = [hm.lib treefmt.lib]; }
+    mkLib = {extraLibs ? []}:
+      builtins.foldl' (lib: ext: lib // ext) baseLix extraLibs;
   in {
-    lib = assembled;
-    lix = assembled;
+    lib = baseLix;
+    lix = baseLix;
+    inherit mkLib;
   };
 }
