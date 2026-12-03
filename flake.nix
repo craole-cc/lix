@@ -15,24 +15,26 @@
       };
     };
 
-    # Evaluate the full lix module, which returns the assembled library at .libraries.default
-    lixModule = import ./nix {
-      inputs = {nixpkgs = nixpkgs;};
-      lib = nixpkgs.lib;
+    # Internal: evaluate lix with given nixpkgs/lib
+    evalLix = {nixpkgs, lib}: (import ./nix {
+      inherit nixpkgs lib;
       nixpkgsTag = "nixpkgs";
       inherit defaults;
-    };
+    }).libraries.default;
 
-    # Base assembled library (has attrsets, sources, lists, etc. at top level)
-    baseLib = lixModule.libraries.default;
+    # Base library using flake's own nixpkgs
+    baseLib = evalLix {inherit nixpkgs; lib = nixpkgs.lib;};
 
     # mkLib: fold additional lib extensions into the base library
-    # Available as lib.mkLib or inputs.lix.lib.mkLib
-    libWithMkLib = baseLib // {
-      mkLib = {extraLibs ? []}:
-        builtins.foldl' (lib: ext: lib // ext) baseLib extraLibs;
-    };
+    # Accepts optional nixpkgs and lib from consumer, defaults to flake's own
+    mkLib = {nixpkgs ? nixpkgs, lib ? nixpkgs.lib, extraLibs ? []}:
+      let
+        composed = builtins.foldl' (l: ext: l // ext)
+          (evalLix {inherit nixpkgs lib;})
+          extraLibs;
+      in
+        composed // {inherit mkLib;};
   in {
-    lib = libWithMkLib;
+    lib = baseLib // {inherit mkLib;};
   };
 }
