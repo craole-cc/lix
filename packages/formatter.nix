@@ -10,6 +10,7 @@
   inherit (lix.sources.packages) pkgsFrom;
 
   # Resolve multiple packages from nixpkgs using pkgsFrom
+  # Returns binaries: {treefmt = "/nix/store/.../bin/treefmt", ...}
   formatterPkgs = pkgsFrom {
     inputs = inputs;
     sources = {
@@ -21,9 +22,9 @@
     required = true;
   };
 
-  alejandraBin = formatterPkgs.records.alejandra.exe;
-  rumdlBin = formatterPkgs.records.rumdl.exe;
-  treefmtBin = formatterPkgs.records.treefmt.exe;
+  alejandraBin = formatterPkgs.binaries.alejandra;
+  rumdlBin = formatterPkgs.binaries.rumdl;
+  treefmtBin = formatterPkgs.binaries.treefmt;
 
   config = pkgs.writeText "lix-treefmt.toml" ''
     [formatter.alejandra]
