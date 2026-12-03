@@ -1,0 +1,29 @@
+{_, ...}: let
+  meta = let
+    doc = ''
+      Source registry I/O helpers.
+
+      Exposes the low-level registry importer used to read source trees into
+      attribute sets for higher source-registry layers.
+
+      Depends on: filesystem.traversal.importRegistry.
+
+    '';
+
+    exports = let
+      internal = registry;
+      # TODO: Derive registryOf<basename> using debug or meta
+      external = {
+        registryOfApplications = registry;
+      };
+    in {inherit internal external;};
+  in {inherit doc exports;};
+
+  registry = _.sources.registry.io.import ./.;
+in
+  with meta.exports;
+    internal
+    // {
+      __rootAliases = external;
+      __docs = meta.doc;
+    }
