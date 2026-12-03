@@ -3,36 +3,33 @@
   paths,
   pkgs,
   inputs ? {nixpkgs = pkgs;},
-  src ? null,
+  src ? paths.src or null,
+  variant ? {},
+  projectRootFile ? "flake.nix",
   ...
 }: let
   inherit (lix.sources.transformation) cleanSource;
   inherit (lix.sources.packages) pkgsFrom;
 
   # Resolve multiple packages from nixpkgs using pkgsFrom
-  # Returns binaries: {treefmt = "/nix/store/.../bin/treefmt", ...}
-  formatterPkgs = pkgsFrom {
-    inputs = inputs;
+  tools = pkgsFrom {
+    inherit inputs pkgs;
     sources = {
       alejandra = "nixpkgs";
       rumdl = "nixpkgs";
       treefmt = "nixpkgs";
     };
-    pkgs = pkgs;
     required = true;
   };
-
-  alejandraBin = formatterPkgs.binaries.alejandra;
-  rumdlBin = formatterPkgs.binaries.rumdl;
-  treefmtBin = formatterPkgs.binaries.treefmt;
+  inherit (tools) binaries;
 
   config = pkgs.writeText "lix-treefmt.toml" ''
     [formatter.alejandra]
-    command = "${alejandraBin}"
+    command = "${binaries.alejandra}"
     includes = ["*.nix"]
 
     [formatter.rumdl]
-    command = "${rumdlBin}"
+    command = "${binaries.rumdl}"
     options = ["fmt"]
     includes = ["*.md"]
   '';
@@ -44,12 +41,12 @@
     else cleanSource ./.;
 in {
   formatter = pkgs.writeShellScriptBin "lix-format" ''
-    exec ${treefmtBin} --tree-root-file flake.nix --config-file ${config} "$@"
+    exec ${binaries.treefmt} --tree-root-file flake.nix --config-file ${config} "$@"
   '';
   checks = pkgs.runCommand "lix-format-check" {} ''
     cp -R ${source} source
     chmod -R u+w source
-    ${treefmtBin} --tree-root "$PWD/source" --config-file ${config} --ci
+    ${binaries.treefmt} --tree-root "$PWD/source" --config-file ${config} --ci
     touch "$out"
   '';
 }

@@ -806,6 +806,7 @@
     };
   in
     src // args // resolved;
+  formatting = import ./formatting.nix {inherit _ _default;};
 in
   with meta.exports;
     internal
@@ -813,3 +814,4 @@ in
       __docs = meta.doc;
       __rootAliases = external;
     }
+    // formatting
