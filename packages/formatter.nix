@@ -8,31 +8,48 @@
   projectRootFile ? "flake.nix",
   ...
 }: let
+  inherit (lix.attrsets.transformation) mapAttrs;
   inherit (lix.sources.transformation) cleanSource;
   inherit (lix.sources.packages) pkgsFrom;
+  inherit (pkgs) runCommand writeShellScriptBin;
 
-  # Resolve multiple packages from nixpkgs using pkgsFrom
-  tools = pkgsFrom {
-    inherit inputs pkgs;
-    sources = {
-      alejandra = "nixpkgs";
-      rumdl = "nixpkgs";
-      treefmt = "nixpkgs";
+  tools = {
+    alejandra = {
+      source = "nixpkgs";
+      options = [];
+      includes = ["*.nix"];
     };
+    rumdl = {
+      source = "nixpkgs";
+      options = ["fmt"];
+      includes = ["*.md"];
+    };
+    treefmt = {
+      source = "treefmt";
+    };
+  };
+
+  resolved = pkgsFrom {
+    inherit inputs pkgs;
+    sources = mapAttrs (_: tool: tool.source) tools;
     required = true;
   };
-  inherit (tools) binaries;
+  inherit (resolved) binaries;
+  inherit (binaries) treefmt;
 
-  config = pkgs.writeText "lix-treefmt.toml" ''
-    [formatter.alejandra]
-    command = "${binaries.alejandra}"
-    includes = ["*.nix"]
-
-    [formatter.rumdl]
-    command = "${binaries.rumdl}"
-    options = ["fmt"]
-    includes = ["*.md"]
-  '';
+  config = let
+    mkConfig = name:
+      with tools.${name}; ''
+        [formatter.${formatter}]
+        command = "${binaries.${name}}"
+        options = "${options}"
+        includes = "${includes}"
+      '';
+  in
+    pkgs.writeText "lix-treefmt.toml" ''
+      ${(mkConfig "alejandra")}
+      ${(mkConfig "rumdl")}
+    '';
 
   # Use the local directory (./.) as the source
   source =
@@ -40,13 +57,19 @@
     then src
     else cleanSource ./.;
 in {
-  formatter = pkgs.writeShellScriptBin "lix-format" ''
-    exec ${binaries.treefmt} --tree-root-file flake.nix --config-file ${config} "$@"
+  formatter = writeShellScriptBin "lix-format" ''
+    exec ${treefmt} \
+      --tree-root-file ${projectRootFile} \
+      --config-file ${config} \
+      "$@"
   '';
-  checks = pkgs.runCommand "lix-format-check" {} ''
+  checks = runCommand "lix-format-check" {} ''
     cp -R ${source} source
     chmod -R u+w source
-    ${binaries.treefmt} --tree-root "$PWD/source" --config-file ${config} --ci
+    ${treefmt} \
+      --tree-root "$PWD/source" \
+      --config-file ${config} \
+      --ci
     touch "$out"
   '';
 }

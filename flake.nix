@@ -3,6 +3,12 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    treefmt = {
+      repo = "treefmt-nix";
+      owner = "numtide";
+      type = "github";
+      inputs.nixpkgs.follows = "nixPackages";
+    };
   };
 
   outputs = {
@@ -28,12 +34,10 @@
     };
 
     # Internal: evaluate lix with given nixpkgs/lib
-    evalLix = {
-      nixpkgs,
-      lib,
-    }:
+    evalLix = {nixpkgs, ...}:
       (import ./nix {
-        inherit nixpkgs lib;
+        inherit nixpkgs;
+        inherit (nixpkgs) lib;
         nixpkgsTag = "nixpkgs";
         inherit defaults;
       }).libraries.default;
@@ -47,22 +51,25 @@
       pkgs ? pkgsFor system,
       ...
     }: let
-      l = evalLix {
-        inherit nixpkgs;
-        lib = pkgs.lib;
+      resolved = {
+        lix = evalLix {
+          inherit nixpkgs;
+          inherit (pkgs) lib;
+        };
+        pkgs = pkgs // {inherit (resolved) lix;};
       };
-      p = pkgs // {lix = l;};
     in
       import ./packages ({
-          inherit p pkgs system;
+          inherit pkgs system;
+          pkgs' = resolved.pkgs;
           paths = {src = self;};
         }
-        // {lix = l;});
+        // {inherit (resolved) lix;});
 
     # Base library using flake's own nixpkgs
     baseLib = evalLix {
       inherit nixpkgs;
-      lib = nixpkgs.lib;
+      inherit (nixpkgs) lib;
     };
 
     # mkLib: fold additional lib extensions into the base library
