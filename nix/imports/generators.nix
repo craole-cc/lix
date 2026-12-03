@@ -29,6 +29,19 @@
     inherit
       (generators)
       toJSON
+      toYAML
+      toINI
+      toDhall
+      toPlist
+      toLua
+      toPretty
+      toKeyValue
+      mkKeyValueDefault
+      mkValueStringDefault
+      toDconfINI
+      toGitINI
+      mkDconfKeyValue
+      withRecursion
       ;
   };
 

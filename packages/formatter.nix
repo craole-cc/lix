@@ -4,7 +4,6 @@
   pkgs,
   inputs ? {nixpkgs = pkgs;},
   src ? paths.src or null,
-  variant ? {},
   projectRootFile ? "flake.nix",
   ...
 }: let
@@ -12,18 +11,43 @@
   inherit (lix.sources.transformation) cleanSource;
   inherit (lix.sources.packages) pkgsFrom;
   inherit (lix.generators.construction) toJSON;
-  inherit (pkgs) runCommand writeShellScriptBin lib;
+  inherit (pkgs) runCommand writeShellScriptBin writeShellApplication;
+
+  #~@ Custom flint scripts (format + lint in one pass with iterative fixing)
+  flintNix = writeShellApplication {
+    name = "flint-nix";
+    runtimeInputs = with pkgs; [coreutils diffutils findutils gnused alejandra fd statix];
+    text = builtins.readFile (paths.src + "/scripts/flint-nix");
+  };
+
+  flintSh = writeShellApplication {
+    name = "flint-sh";
+    runtimeInputs = with pkgs; [
+      coreutils
+      diffutils
+      findutils
+      gnused
+      gnupatch
+      mawk
+      ripgrep
+      sd
+      shellcheck
+      shfmt
+      fd
+    ];
+    text = builtins.readFile (paths.src + "/scripts/flint-sh");
+  };
 
   tools = {
-    alejandra = {
-      source = "nixpkgs";
-      options = [];
-      includes = ["*.nix"];
-    };
     rumdl = {
       source = "nixpkgs";
       options = ["fmt"];
       includes = ["*.md"];
+    };
+    tombi = {
+      source = "nixpkgs";
+      options = ["fmt"];
+      includes = ["*.toml"];
     };
     treefmt = {
       source = "treefmt";
@@ -44,17 +68,27 @@
         optionsStr =
           if options == []
           then ""
-          else "options = ${lib.toJSON options}";
+          else "options = ${toJSON {} options}";
       in ''
         [formatter.${name}]
         command = "${binaries.${name}}"
         ${optionsStr}
-        includes = ${toJSON includes}
+        includes = ${toJSON {} includes}
       '';
   in
     pkgs.writeText "lix-treefmt.toml" ''
-      ${(mkConfig "alejandra")}
+      [formatter.flint-nix]
+      command = "${flintNix}/bin/flint-nix"
+      includes = ["*.nix"]
+      options = []
+
+      [formatter.flint-sh]
+      command = "${flintSh}/bin/flint-sh"
+      includes = ["*.sh", "*.bash", "*.ksh", "*.bats"]
+      options = []
+
       ${(mkConfig "rumdl")}
+      ${(mkConfig "tombi")}
     '';
 
   # Use the local directory (./.) as the source
@@ -64,12 +98,21 @@
     else cleanSource ./.;
 
   # Statix check that fails on any diagnostics (warnings or errors)
+  # flint-nix already runs statix fix, this catches remaining issues
   statixCheck = runCommand "statix-check" {nativeBuildInputs = [pkgs.statix pkgs.jq];} ''
     output=$(${pkgs.statix}/bin/statix check --format json ${source} 2>/dev/null || true)
     if echo "$output" | ${pkgs.jq}/bin/jq -e 'length > 0' >/dev/null 2>&1; then
       ${pkgs.statix}/bin/statix check ${source} >&2
       exit 1
     fi
+    touch "$out"
+  '';
+
+  # ShellCheck check for shell scripts
+  shellcheckCheck = runCommand "shellcheck-check" {nativeBuildInputs = [pkgs.shellcheck];} ''
+    find ${source} -type f \( -name "*.sh" -o -name "*.bash" -o -name "*.ksh" -o -name "*.bats" \) | while read f; do
+      ${pkgs.shellcheck}/bin/shellcheck "$f" || exit 1
+    done
     touch "$out"
   '';
 in {
@@ -91,4 +134,5 @@ in {
     touch "$out"
   '';
   statix = statixCheck;
+  shellcheck = shellcheckCheck;
 }
