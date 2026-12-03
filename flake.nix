@@ -22,6 +22,15 @@
       inherit defaults;
     }).libraries.default;
 
+    # Per-system packages
+    pkgsFor = system: nixpkgs.legacyPackages."${system}";
+
+    # Package sets
+    packagesFor = {system, pkgs ? pkgsFor system, ...}: let
+      l = evalLix {inherit nixpkgs; lib = pkgs.lib;};
+      p = pkgs // {lix = l;};
+    in import ./packages ({inherit p pkgs system; paths = {src = self;};} // {lix = l;});
+
     # Base library using flake's own nixpkgs
     baseLib = evalLix {inherit nixpkgs; lib = nixpkgs.lib;};
 
@@ -34,7 +43,20 @@
           extraLibs;
       in
         composed // {inherit mkLib;};
+
+    # Supported systems
+    supportedSystems = ["x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin"];
+
+    forAllSystems = {systems ? supportedSystems}: nixpkgs.lib.genAttrs systems;
+    build = forAllSystems {};
   in {
     lib = baseLib // {inherit mkLib;};
+
+    # Code Quality - match piia structure
+    checks = build (system: {
+      default = (packagesFor {inherit system;}).checks;
+      formatter = (packagesFor {inherit system;}).formatter;
+    });
+    formatter = build (system: (packagesFor {inherit system;}).formatter);
   };
 }
